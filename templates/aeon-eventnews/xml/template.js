@@ -470,7 +470,30 @@
     setImageSrc(qrEl, qrSrc);
   }
 
+  // タイトル・本文・footerの折り返し/省略は描画時点の実測幅で決まるため、次の場合は計算し直す。
+  //   - Webフォントの読み込み前に、字幅の違う代替フォントで測っていた場合
+  //   - iframeが非表示(display:none)の間に描画し、幅がすべて0と測られていた場合
+  // いずれも「全文が1行に収まる」と誤判定し、タイトルが枠外にはみ出したままになる。
+  var rerenderTexts = null;
+
+  function watchTextLayout() {
+    function update() { if (rerenderTexts) rerenderTexts(); }
+    if (document.fonts && typeof document.fonts.addEventListener === 'function') {
+      document.fonts.addEventListener('loadingdone', update);
+    }
+    var bodyEl = document.querySelector('.container-body');
+    if (bodyEl && typeof ResizeObserver === 'function') {
+      // 監視対象は固定サイズの枠なので、折り返しの変更で再発火することはない
+      new ResizeObserver(update).observe(bodyEl);
+    }
+  }
+
   function renderRecord(record, assetsMap, qrMap) {
+    rerenderTexts = function () {
+      renderTitle(record);
+      renderBody(record);
+      renderFooter(record);
+    };
     renderImage(record, assetsMap);
     renderTitle(record);
     renderBody(record);
@@ -692,6 +715,7 @@
     });
   }
 
+  watchTextLayout();
   loadInlineSvgs();
   renderClock();
   setInterval(renderClock, 1000);
